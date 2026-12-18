@@ -6,11 +6,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      boot_img_url:
-        description: "Optional: direct URL of your current boot.img. If set, a ready-to-flash new boot.img is built."
-        required: false
-        default: ""
 
 env:
   PROJECT: huawei82_cwet_kk
@@ -67,26 +62,27 @@ jobs:
           ./mk -t "$PROJECT" n k 2>&1 | tee build.log || ./mk n k 2>&1 | tee -a build.log
 
       - name: Collect results
-        if: always()
+        if: success()
         run: |
-          mkdir -p out
-          cp build.log out/ 2>/dev/null || true
-          find . -name zImage -newer "$HOME/build.marker" -exec cp -v {} out/zImage \; 2>/dev/null | head -1 || true
-          find . -name '*.ko' -newer "$HOME/build.marker" -exec cp -v --parents {} out/ \; 2>/dev/null || true
-          ls -la out
-          test -f out/zImage
+          artifact_dir="$RUNNER_TEMP/h30u10-artifacts"
+          mkdir -p "$artifact_dir"
+          zimage="$(find . -type f -path '*/arch/arm/boot/zImage' -newer "$HOME/build.marker" -print -quit)"
+          test -n "$zimage"
+          cp "$zimage" "$artifact_dir/zImage"
 
-      - name: Repack boot.img (optional)
-        if: ${{ github.event.inputs.boot_img_url != '' }}
+      - name: Repack boot.img with the repository original
+        if: success()
         run: |
-          curl -fL "${{ github.event.inputs.boot_img_url }}" -o stock_boot.img
-          python3 tools/repack_boot.py stock_boot.img out/zImage out/new_boot.img
-          sha256sum out/new_boot.img
+          artifact_dir="$RUNNER_TEMP/h30u10-artifacts"
+          python3 tools/repack_boot.py tools/boot.img "$artifact_dir/zImage" "$artifact_dir/boot.img"
+          sha256sum "$artifact_dir/boot.img"
 
       - name: Upload artifacts
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: h30u10-kernel-3.4.67
-          path: out/
-          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/h30u10-artifacts/zImage
+            ${{ runner.temp }}/h30u10-artifacts/boot.img
+          if-no-files-found: error
