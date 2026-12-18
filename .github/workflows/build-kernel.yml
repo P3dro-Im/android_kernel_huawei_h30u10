@@ -1,0 +1,92 @@
+name: Build kernel 3.4.67 (Honor 3C H30-U10)
+
+# Runs on every push to the `main` branch, or manually from the Actions tab
+# (the manual button only appears once this file exists on the repo's DEFAULT branch).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      boot_img_url:
+        description: "Optional: direct URL of your current boot.img. If set, a ready-to-flash new boot.img is built."
+        required: false
+        default: ""
+
+env:
+  PROJECT: huawei82_cwet_kk
+  # AOSP tag that still contains the arm-eabi-4.8 binaries (they were removed from `main` later)
+  TOOLCHAIN_REPO: https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-eabi-4.8
+  TOOLCHAIN_TAG: android-7.1.2_r9
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gcc-9 g++-9 bc bison flex perl libssl-dev libncurses-dev \
+            lib32z1 libc6-i386 gcc-multilib cpio xz-utils lz4 file python3
+          # Old kernels (3.4) break with a modern host gcc, so point `gcc` at gcc-9 for this job.
+          mkdir -p "$HOME/shim"
+          ln -sf "$(command -v gcc-9)" "$HOME/shim/gcc"
+          ln -sf "$(command -v g++-9)" "$HOME/shim/g++"
+          # MediaTek helper scripts may call `python` (2.x style); best effort, not fatal if missing.
+          sudo apt-get install -y python2 || sudo apt-get install -y python2-minimal || true
+          if command -v python2 >/dev/null; then ln -sf "$(command -v python2)" "$HOME/shim/python"; fi
+          echo "$HOME/shim" >> "$GITHUB_PATH"
+
+      - name: Fetch cross toolchain (arm-eabi 4.8)
+        run: |
+          git clone --depth 1 --branch "$TOOLCHAIN_TAG" "$TOOLCHAIN_REPO" "$HOME/arm-eabi-4.8"
+          "$HOME/arm-eabi-4.8/bin/arm-eabi-gcc" --version | head -1
+
+      - name: Apply optional patches (patches/*.patch)
+        run: |
+          shopt -s nullglob
+          for p in patches/*.patch; do
+            echo "Applying $p"
+            git apply --index --whitespace=nowarn "$p" || patch -p1 < "$p"
+          done
+
+      - name: Build kernel (MediaTek build system)
+        env:
+          ARCH: arm
+          ARCH_MTK_PLATFORM: mt6582
+          TARGET_PRODUCT: huawei82_cwet_kk
+        run: |
+          export CROSS_COMPILE="$HOME/arm-eabi-4.8/bin/arm-eabi-"
+          touch "$HOME/build.marker"
+          # same command as the repo's own b.sh, but a fresh ("new") build, since CI has no previous output
+          set -o pipefail
+          ./mk -t "$PROJECT" n k 2>&1 | tee build.log || ./mk n k 2>&1 | tee -a build.log
+
+      - name: Collect results
+        if: always()
+        run: |
+          mkdir -p out
+          cp build.log out/ 2>/dev/null || true
+          find . -name zImage -newer "$HOME/build.marker" -exec cp -v {} out/zImage \; 2>/dev/null | head -1 || true
+          find . -name '*.ko' -newer "$HOME/build.marker" -exec cp -v --parents {} out/ \; 2>/dev/null || true
+          ls -la out
+          test -f out/zImage
+
+      - name: Repack boot.img (optional)
+        if: ${{ github.event.inputs.boot_img_url != '' }}
+        run: |
+          curl -fL "${{ github.event.inputs.boot_img_url }}" -o stock_boot.img
+          python3 tools/repack_boot.py stock_boot.img out/zImage out/new_boot.img
+          sha256sum out/new_boot.img
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h30u10-kernel-3.4.67
+          path: out/
+          if-no-files-found: warn
