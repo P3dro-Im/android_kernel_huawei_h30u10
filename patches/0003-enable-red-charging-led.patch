@@ -1,0 +1,13 @@
+diff --git a/mediatek/custom/huawei82_cwet_kk/kernel/leds/mt65xx/cust_leds_def.h b/mediatek/custom/huawei82_cwet_kk/kernel/leds/mt65xx/cust_leds_def.h
+index 130c49ed..bf1d5c27 100755
+--- a/mediatek/custom/huawei82_cwet_kk/kernel/leds/mt65xx/cust_leds_def.h
++++ b/mediatek/custom/huawei82_cwet_kk/kernel/leds/mt65xx/cust_leds_def.h
+@@ -3,7 +3,7 @@
+ 
+ //#define CUST_LEDS_BACKLIGHT_PMIC_PARA /* parallel */
+ //#define CUST_LEDS_BACKLIGHT_PMIC_SERI /* series */
+-#define NO_NEED_USB_LED
++//#define NO_NEED_USB_LED /* stock H30-U10 drives the red charging LED */
+ enum mt65xx_led_mode
+ {
+ 	MT65XX_LED_MODE_NONE,
