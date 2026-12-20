@@ -1,0 +1,26 @@
+diff --git a/mediatek/custom/huawei82_cwet_kk/kernel/core/src/board.c b/mediatek/custom/huawei82_cwet_kk/kernel/core/src/board.c
+index e2567f22..27959427 100755
+--- a/mediatek/custom/huawei82_cwet_kk/kernel/core/src/board.c
++++ b/mediatek/custom/huawei82_cwet_kk/kernel/core/src/board.c
+@@ -1013,10 +1013,10 @@ struct msdc_hw msdc1_hw = {
+     .data_pins      = 4,
+     .data_offset    = 0,
+ #ifdef CUST_EINT_MSDC1_INS_NUM
+-    .flags          = MSDC_SYS_SUSPEND | MSDC_WP_PIN_EN | MSDC_CD_PIN_EN | MSDC_REMOVABLE | MSDC_HIGHSPEED | MSDC_UHS1 |MSDC_DDR,
++    .flags          = MSDC_SYS_SUSPEND | MSDC_WP_PIN_EN | MSDC_CD_PIN_EN | MSDC_REMOVABLE | MSDC_HIGHSPEED,
+     
+ #else
+-    .flags          = MSDC_SYS_SUSPEND | MSDC_WP_PIN_EN | MSDC_HIGHSPEED | MSDC_UHS1 |MSDC_DDR,   
++    .flags          = MSDC_SYS_SUSPEND | MSDC_WP_PIN_EN | MSDC_HIGHSPEED,   
+ #endif
+   	  .dat0rddly		= 0,
+ 			.dat1rddly		= 0,
+@@ -1031,7 +1031,7 @@ struct msdc_hw msdc1_hw = {
+ 			.cmdrddly		= 0,
+     .host_function	= MSDC_SD,
+     .boot			= 0,
+-    .cd_level		= MSDC_CD_LOW,
++    .cd_level		= MSDC_CD_HIGH,
+ };
+ 
+ #endif
